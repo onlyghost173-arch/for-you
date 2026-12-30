@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>I love you Layan</title>
+<meta name="claude:search" content="A password-locked greeting page. After the code is entered, small beads assemble into an animated tulip bouquet with falling petals and a love message.">
+<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" rel="stylesheet">
+<style>
+  html{color-scheme:dark}
+  :root{box-sizing:border-box;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+  html,body{margin:0;height:100%;overflow:hidden;background:#0c0807;color:#f6dfe2;font-family:system-ui,sans-serif}
+  #lock{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px}
+  input,button{font-size:20px;text-align:center;border-radius:12px;border:1px solid #e2778c;padding:10px 16px;width:200px;box-sizing:border-box}
+  input{background:#1b1211;color:#fff;letter-spacing:4px}
+  button{background:#e2778c;color:#200a0e;cursor:pointer}
+  #msg{min-height:1.4em;color:#ff8a9d}
+  #show{display:none;height:100%;flex-direction:column}
+  canvas{width:100%;height:68%;display:block}
+  pre{height:32%;margin:0;padding:0 14px;overflow:hidden;direction:ltr;text-align:left;font-size:10px;line-height:1.5;color:#a89b98;white-space:pre-wrap;box-sizing:border-box}
+</style>
+</head>
+<body>
+<div id="lock" dir="rtl">
+  <div style="font-size:46px">💌</div>
+  <label for="pin">أدخلي الرمز السري</label>
+  <input id="pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off">
+  <button id="open">افتحي</button>
+  <div id="msg" role="status"></div>
+</div>
+<div id="show">
+  <canvas id="c" aria-label="Bouquet of tulips with the words I love you Layan"></canvas>
+  <pre id="code"></pre>
+</div>
+<script>
+const source = document.currentScript.textContent;
+const $ = id => document.getElementById(id);
+const W = 400, H = 600;
+let beads = [], petals = [], start = null, typed = 0, c, x;
+
+function unlock(){
+  // يقبل الأرقام العربية أيضاً
+  const v = $('pin').value.replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+  if (v !== '512026'){ $('msg').textContent = 'الرمز غير صحيح، حاولي مرة أخرى'; return; }
+  $('lock').style.display = 'none';
+  $('show').style.display = 'flex';
+  build();
+  requestAnimationFrame(draw);
+}
+$('open').onclick = unlock;
+$('pin').onkeydown = e => { if (e.key === 'Enter') unlock(); };
+
+function shape(g, color, pts){
+  g.fillStyle = color; g.beginPath();
+  pts.forEach((p,i) => i ? g.lineTo(p[0],p[1]) : g.moveTo(p[0],p[1]));
+  g.closePath(); g.fill();
+}
+
+function tulip(g, cx, cy){
+  const grad = g.createLinearGradient(cx, cy-32, cx, cy+28);
+  grad.addColorStop(0,'#ffb3bf'); grad.addColorStop(.55,'#e25672'); grad.addColorStop(1,'#a82a49');
+  [[-12,-.3],[12,.3],[0,0]].forEach(([dx,a]) => {
+    g.save(); g.translate(cx+dx, cy); g.rotate(a);
+    g.fillStyle = grad; g.strokeStyle = '#8e2440'; g.lineWidth = 2.5;
+    g.beginPath();
+    g.moveTo(0,28);
+    g.bezierCurveTo(-25,20,-20,-18,0,-32);
+    g.bezierCurveTo(20,-18,25,20,0,28);
+    g.fill(); g.stroke(); g.restore();
+  });
+}
+
+// نرسم الباقة مخفية ثم نحولها إلى حبات صغيرة
+function build(){
+  const o = document.createElement('canvas');
+  o.width = W; o.height = H;
+  const g = o.getContext('2d');
+  const heads = [[140,95],[200,75],[262,97],[95,140],[165,135],[232,132],[305,142],
+                 [125,190],[198,180],[275,190],[165,232],[237,230]];
+  shape(g,'#8a6b4a',[[35,160],[200,60],[365,160],[225,450],[175,450]]);
+  g.strokeStyle = '#4f7a3a'; g.lineWidth = 7;
+  heads.forEach(([a,b]) => { g.beginPath(); g.moveTo(200,440); g.quadraticCurveTo(a,330,a,b); g.stroke(); });
+  heads.forEach(([a,b]) => tulip(g,a,b));
+  shape(g,'#c9a476',[[40,185],[215,330],[212,450],[175,450]]);
+  shape(g,'#b38c60',[[360,185],[185,330],[188,450],[225,450]]);
+  shape(g,'#c9a476',[[175,450],[225,450],[255,525],[145,525]]);
+  g.fillStyle = '#e2778c';
+  [-1,1].forEach(s => {
+    g.beginPath(); g.ellipse(200+s*34,440,34,15,s*.3,0,7); g.fill();
+    shape(g,'#d0607a',[[200,445],[200+s*48,520],[200+s*26,512],[200+s*14,530]]);
+  });
+  g.beginPath(); g.arc(200,445,13,0,7); g.fill();
+
+  const data = g.getImageData(0,0,W,H).data;
+  for (let y = 0; y < H; y += 5)
+    for (let px = 0; px < W; px += 5){
+      const i = (y*W+px)*4;
+      if (data[i+3] < 128) continue;
+      const s = .85 + Math.random()*.3;          // لمعة مختلفة لكل حبة
+      beads.push({
+        x: px, y, sx: Math.random()*W, sy: H + Math.random()*200,
+        delay: (H-y)/H*3 + Math.random()*.6,
+        col: `rgb(${data[i]*s},${data[i+1]*s},${data[i+2]*s})`
+      });
+    }
+  petals = Array.from({length:70}, () => ({
+    x: Math.random()*W, y: Math.random()*H, v: .4+Math.random(), a: Math.random()*7, r: 3+Math.random()*4
+  }));
+  c = $('c'); x = c.getContext('2d');
+}
+
+function draw(ms){
+  if (start === null) start = ms;
+  const t = (ms-start)/1000;
+  const d = devicePixelRatio || 1, cw = c.clientWidth, ch = c.clientHeight;
+  if (c.width !== Math.round(cw*d) || c.height !== Math.round(ch*d)){ c.width = cw*d; c.height = ch*d; }
+  x.setTransform(d,0,0,d,0,0);
+  x.fillStyle = '#0c0807'; x.fillRect(0,0,cw,ch);
+  const s = Math.min(cw/W, ch/H);
+  x.translate((cw-W*s)/2, (ch-H*s)/2); x.scale(s,s);
+
+  for (const b of beads){
+    const k = Math.min(Math.max((t-b.delay)/1.5,0),1);
+    if (!k) continue;
+    const e = 1-(1-k)**3;
+    x.fillStyle = b.col;
+    x.fillRect(b.sx+(b.x-b.sx)*e, b.sy+(b.y-b.sy)*e, 4.3, 4.3);
+  }
+  x.fillStyle = '#d9788a';
+  for (const p of petals){
+    p.y = (p.y+p.v)%H; p.a += .03;
+    x.beginPath(); x.ellipse(p.x+Math.sin(p.a)*14, p.y, p.r, p.r*.6, p.a, 0, 7); x.fill();
+  }
+  x.globalAlpha = Math.min(Math.max((t-4)/1.5,0),1);
+  x.textAlign = 'center'; x.fillStyle = '#ffe3e8';
+  x.shadowColor = '#ff4d74'; x.shadowBlur = 16;
+  x.font = '48px "Great Vibes", cursive';
+  x.fillText('I love you Layan', W/2, 578);
+  x.globalAlpha = 1; x.shadowBlur = 0;
+
+  // الكود يُكتب أمامها
+  if (typed < source.length){
+    typed += 6;
+    $('code').textContent = source.slice(0,typed) + '▌';
+    $('code').scrollTop = $('code').scrollHeight;
+  }
+  requestAnimationFrame(draw);
+}
+</script>
+</body>
+</html>
